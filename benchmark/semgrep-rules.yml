@@ -1,0 +1,44 @@
+# Deliberately single-function-scoped pattern rules, representative of how
+# a typical SAST pattern-matcher flags these sink shapes: it looks at the
+# call's own syntax, not at where its argument value actually came from.
+# This is the honest baseline our interprocedural tool is compared against
+# — not a claim about semgrep's full taint-mode capability in general.
+rules:
+  - id: subprocess-shell-true-dynamic
+    languages: [python]
+    severity: ERROR
+    message: subprocess call with shell=True and a non-literal command string
+    patterns:
+      - pattern-either:
+          - pattern: subprocess.run(f"...", shell=True, ...)
+          - pattern: subprocess.Popen(f"...", shell=True, ...)
+          - pattern: subprocess.call(f"...", shell=True, ...)
+
+  - id: os-system-non-literal
+    languages: [python]
+    severity: ERROR
+    message: os.system called with a non-literal argument
+    patterns:
+      - pattern: os.system($X)
+      - pattern-not: os.system("...")
+
+  - id: sql-string-built-execute
+    languages: [python]
+    severity: ERROR
+    message: .execute() called with a string built via concatenation or f-string
+    patterns:
+      - pattern-either:
+          - pattern: $CUR.execute("..." + $X + "...")
+          - pattern: $CUR.execute(f"...")
+
+  - id: open-with-joined-path
+    languages: [python]
+    severity: WARNING
+    message: open() called with a path built via os.path.join
+    pattern: open(os.path.join($A, $B), ...)
+
+  - id: listdir-any-arg
+    languages: [python]
+    severity: WARNING
+    message: os.listdir called — flagged unconditionally regardless of whether the argument is a constant
+    pattern: os.listdir($X)
